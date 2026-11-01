@@ -16,6 +16,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -45,6 +46,10 @@ const (
 	Gzip
 	Brotli
 )
+
+func cacheKey(compression Compression, requestedPath string) string {
+	return strconv.Itoa(int(compression)) + "|" + requestedPath
+}
 
 func NewApp(params *param.Params) App {
 	return NewAppWithListenAndServe(params, nil)
@@ -161,8 +166,10 @@ func (app *App) getOrCreateResponseItemWithOpener(requestedPath string, compress
 		requestedPath = requestedPath + ".br"
 	}
 
+	key := cacheKey(compression, requestedPath)
+
 	if app.cache != nil {
-		cacheValue, ok := app.cache.Get(requestedPath)
+		cacheValue, ok := app.cache.Get(key)
 		if ok {
 			responseItem, ok := cacheValue.(ResponseItem)
 			if ok {
@@ -180,7 +187,7 @@ func (app *App) getOrCreateResponseItemWithOpener(requestedPath string, compress
 		if app.params.SpaMode && compression == None && requestedPath != rootIndexPath {
 			newPath := path.Join(app.params.Directory, "index.html")
 			if app.cache != nil {
-				app.cache.Add(requestedPath, newPath)
+				app.cache.Add(key, newPath)
 			}
 			return app.getOrCreateResponseItemWithOpener(newPath, compression, actualContentType, opener)
 		}
@@ -193,7 +200,7 @@ func (app *App) getOrCreateResponseItemWithOpener(requestedPath string, compress
 		if app.params.SpaMode && compression == None && requestedPath != rootIndexPath {
 			newPath := path.Join(app.params.Directory, "index.html")
 			if app.cache != nil {
-				app.cache.Add(requestedPath, newPath)
+				app.cache.Add(key, newPath)
 			}
 			return app.getOrCreateResponseItemWithOpener(newPath, compression, actualContentType, opener)
 		}
@@ -204,13 +211,13 @@ func (app *App) getOrCreateResponseItemWithOpener(requestedPath string, compress
 		if app.params.SpaMode && compression == None {
 			newPath := path.Join(app.params.Directory, "index.html")
 			if app.cache != nil {
-				app.cache.Add(requestedPath, newPath)
+				app.cache.Add(key, newPath)
 			}
 			return app.getOrCreateResponseItemWithOpener(newPath, compression, actualContentType, opener)
 		} else if !app.params.SpaMode && compression == None {
 			newPath := path.Join(requestedPath, "index.html")
 			if app.cache != nil {
-				app.cache.Add(requestedPath, newPath)
+				app.cache.Add(key, newPath)
 			}
 			return app.getOrCreateResponseItemWithOpener(newPath, compression, actualContentType, opener)
 		}
@@ -241,7 +248,7 @@ func (app *App) getOrCreateResponseItemWithOpener(requestedPath string, compress
 	}
 
 	if app.cache != nil {
-		app.cache.Add(requestedPath, responseItem)
+		app.cache.Add(key, responseItem)
 	}
 
 	return &responseItem, 0

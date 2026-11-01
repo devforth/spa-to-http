@@ -38,7 +38,7 @@ func TestGetOrCreateResponseItemCacheHit(t *testing.T) {
 		ContentType: "text/plain",
 	}
 
-	app.cache.Add("/cached.txt", cached)
+	app.cache.Add(cacheKey(None, "/cached.txt"), cached)
 
 	got, code := app.GetOrCreateResponseItem("/cached.txt", None, nil)
 	if code != 0 {
@@ -64,7 +64,7 @@ func TestGetOrCreateResponseItemCacheRedirect(t *testing.T) {
 	}
 	app := NewApp(&params)
 
-	app.cache.Add("/alias", indexPath)
+	app.cache.Add(cacheKey(None, "/alias"), indexPath)
 
 	got, code := app.GetOrCreateResponseItem("/alias", None, nil)
 	if code != 0 {

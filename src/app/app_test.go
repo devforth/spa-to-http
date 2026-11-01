@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"bou.ke/monkey"
@@ -597,5 +598,41 @@ func TestListenWithLoggerAndInjectedListener(t *testing.T) {
 	}
 	if gotServer.Handler == nil {
 		t.Fatalf("expected handler to be set")
+	}
+}
+
+func TestHandlerFuncNewDirectCompressedRequestDoesNotPoisonCache(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "app.js"), []byte("console.log('cache key regression')"), 0600); err != nil {
+		t.Fatalf("failed to write file: %v", err)
+	}
+
+	params := param.Params{
+		Directory:          dir,
+		Threshold:          1,
+		Brotli:             true,
+		Gzip:               true,
+		CacheControlMaxAge: 1,
+		SpaMode:            true,
+		CacheEnabled:       true,
+		CacheBuffer:        10,
+	}
+	app1 := app.NewApp(&params)
+	app1.CompressFiles()
+
+	for _, tc := range []struct{ ext, encoding string }{{".br", "br"}, {".gz", "gzip"}} {
+		app1.HandlerFuncNew(httptest.NewRecorder(), httptest.NewRequest("GET", "/app.js"+tc.ext, nil))
+
+		req := httptest.NewRequest("GET", "/app.js", nil)
+		req.Header.Set("Accept-Encoding", tc.encoding)
+		rec := httptest.NewRecorder()
+		app1.HandlerFuncNew(rec, req)
+
+		if rec.Header().Get("Content-Encoding") != tc.encoding {
+			t.Errorf("Expected Content-Encoding %s, got %s", tc.encoding, rec.Header().Get("Content-Encoding"))
+		}
+		if !strings.Contains(rec.Header().Get("Content-Type"), "javascript") {
+			t.Errorf("Expected javascript Content-Type for %s, got %s", tc.encoding, rec.Header().Get("Content-Type"))
+		}
 	}
 }
