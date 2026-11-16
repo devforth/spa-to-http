@@ -1,4 +1,4 @@
-FROM golang:1.24.13-alpine3.23 AS builder
+FROM golang:1.27.4-alpine AS builder
 
 WORKDIR /code/
 
@@ -7,6 +7,7 @@ ADD src/ .
 RUN go build -o dist/ -ldflags "-s -w"
 
 FROM alpine:3.23
+RUN apk upgrade --no-cache
 
 WORKDIR /code/
 
